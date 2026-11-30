@@ -815,7 +815,7 @@ export class GameEngine {
             b.velocity.vx += impulse * invMassB * nx;
             b.velocity.vy += impulse * invMassB * ny;
 
-            if (Math.abs(velAlongNormal) > 35 && Math.random() < 0.45) {
+            if (Math.abs(velAlongNormal) > 35 && Math.random() < 0.55) {
               soundFX.playCollisionSound();
 
               // Decrease health on tooth clash collision
