@@ -990,6 +990,55 @@ export class GameEngine {
     ctx.restore();
   }
 
+  // Dark rounded pill behind a line of text, so numbers stay readable
+  // over any avatar photo.
+  private drawPill(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    fill: string,
+    stroke?: string,
+    strokeWidth = 1.5,
+  ): void {
+    const rad = h / 2;
+    const x0 = cx - w / 2;
+    const y0 = cy - h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x0 + rad, y0);
+    ctx.lineTo(x0 + w - rad, y0);
+    ctx.arcTo(x0 + w, y0, x0 + w, y0 + rad, rad);
+    ctx.arcTo(x0 + w, y0 + h, x0 + w - rad, y0 + h, rad);
+    ctx.arcTo(x0, y0 + h, x0, y0 + h - rad, rad);
+    ctx.arcTo(x0, y0, x0 + rad, y0, rad);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.stroke();
+    }
+  }
+
+  // Small solid heart for the health badge.
+  private drawHeart(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    s: number,
+    color: string,
+  ): void {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.9);
+    ctx.bezierCurveTo(cx - s * 1.2, cy - s * 0.1, cx - s * 0.6, cy - s, cx, cy - s * 0.25);
+    ctx.bezierCurveTo(cx + s * 0.6, cy - s, cx + s * 1.2, cy - s * 0.1, cx, cy + s * 0.9);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
   private drawOrb(ctx: CanvasRenderingContext2D, orb: PlayerOrb, now: number): void {
     const { x, y } = orb.position;
     const r = orb.radius;
@@ -1147,7 +1196,10 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // 7. Crisp prominent score & health counter badge inside each orb
+    // 7. Score & health counter badges inside each orb — each number sits
+    // on its own dark pill so it stays readable over any avatar photo.
+    // Score: black pill, team-color rim, white number.
+    // Health (tooth-clash counter): dark-blue pill, cyan rim, red heart + white number.
     const scoreText = formatOrbScore(orb.score);
     const healthText = `${orb.health}`;
     const baseFontSize = Math.max(11, Math.min(38, Math.round(r * 0.42)));
@@ -1161,30 +1213,60 @@ export class GameEngine {
       const scoreY = y - r * 0.18;
       const healthY = y + r * 0.28;
 
-      // Score
+      // Score pill
       ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(3, baseFontSize * 0.28);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.95)';
-      ctx.strokeText(scoreText, x, scoreY);
+      const scoreTextW = ctx.measureText(scoreText).width;
+      this.drawPill(
+        ctx,
+        x,
+        scoreY,
+        scoreTextW + baseFontSize * 0.95,
+        baseFontSize * 1.42,
+        'rgba(0, 0, 0, 0.78)',
+        teamColor,
+        Math.max(1.5, baseFontSize * 0.06),
+      );
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(scoreText, x, scoreY);
 
-      // Health / Collision Counter badge
+      // Health / Collision Counter pill
       const hpFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
       ctx.font = `800 ${hpFontSize}px var(--font-sans), sans-serif`;
-      ctx.lineWidth = Math.max(2.5, hpFontSize * 0.26);
-      ctx.strokeText(healthText, x, healthY);
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillText(healthText, x, healthY);
+      const hpTextW = ctx.measureText(healthText).width;
+      const heartS = hpFontSize * 0.42;
+      const hpPillW = heartS * 2 + hpFontSize * 0.35 + hpTextW + hpFontSize * 0.9;
+      const hpPillH = hpFontSize * 1.5;
+      this.drawPill(
+        ctx,
+        x,
+        healthY,
+        hpPillW,
+        hpPillH,
+        'rgba(8, 47, 73, 0.92)',
+        'rgba(56, 189, 248, 0.85)',
+        1.2,
+      );
+      const hpLeft = x - hpPillW / 2 + hpFontSize * 0.55;
+      this.drawHeart(ctx, hpLeft + heartS * 0.8, healthY - heartS * 0.1, heartS, '#FB7185');
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(healthText, hpLeft + heartS * 1.7, healthY);
+      ctx.textAlign = 'center';
     } else {
-      // Small orbs: show score or health clearly
+      // Small orbs: score pill only
       const singleFontSize = Math.max(10, Math.min(22, Math.round(r * 0.65)));
       ctx.font = `800 ${singleFontSize}px var(--font-sans), sans-serif`;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(2.5, singleFontSize * 0.26);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.95)';
-      ctx.strokeText(scoreText, x, y);
+      const singleTextW = ctx.measureText(scoreText).width;
+      this.drawPill(
+        ctx,
+        x,
+        y,
+        singleTextW + singleFontSize * 0.9,
+        singleFontSize * 1.4,
+        'rgba(0, 0, 0, 0.78)',
+        teamColor,
+        1.2,
+      );
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(scoreText, x, y);
     }

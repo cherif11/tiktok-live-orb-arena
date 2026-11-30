@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import DeveloperPanel from '@/components/DeveloperPanel';
 import { DEFAULT_GIFTS, DEFAULT_TEAMS, WORLD_CONFIG } from '@/config/gameConfig';
 import { GameEngine } from '@/lib/game/GameEngine';
+import { soundFX } from '@/lib/game/SoundFX';
 import { TikTokLiveAdapter } from '@/lib/tiktok/TikTokLiveAdapter';
 import {
   EngineSnapshot,
@@ -20,7 +21,7 @@ const INITIAL_SETTINGS: GameSettings = {
   targetOrbCount: WORLD_CONFIG.defaultTargetOrbs,
   autoDemoEnabled: true,
   cameraAutoFollow: true,
-  soundEnabled: false,
+  soundEnabled: true,
   paused: false,
 };
 
@@ -150,8 +151,16 @@ export default function TikTokOrbGame() {
     };
     window.addEventListener('resize', handleResize);
 
+    // Browsers suspend audio until the first tap — unlock on any pointer
+    // press so teeth-clash and gift sounds can play during the live.
+    const unlockAudio = () => {
+      soundFX.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudio);
+
     return () => {
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('pointerdown', unlockAudio);
       unsubGift();
       unsubJoin();
       unsubStatus();
@@ -372,6 +381,21 @@ export default function TikTokOrbGame() {
           className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
         />
       </div>
+
+      {/* Sound on/off (teeth-clash + gift sounds) — bottom-left, always visible */}
+      <button
+        type="button"
+        onClick={() => {
+          const next = !settings.soundEnabled;
+          handleUpdateSettings({ soundEnabled: next });
+          if (next) soundFX.unlock();
+        }}
+        title={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+        aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+        className="fixed bottom-3 left-3 z-40 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white/60 hover:text-white border border-white/10 backdrop-blur-md transition-colors opacity-45 hover:opacity-100"
+      >
+        {settings.soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+      </button>
 
       {/* Discreet Hidden Developer Panel Trigger (Press D or click corner trigger) */}
       <button

@@ -1,9 +1,16 @@
 class SoundFXManager {
   private ctx: AudioContext | null = null;
   private enabled = false;
+  private lastCollisionAt = 0;
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+  }
+
+  // Call from a user gesture (tap/click): browsers keep the AudioContext
+  // suspended until the first interaction, so sounds stay silent without this.
+  public unlock(): void {
+    this.getContext();
   }
 
   private getContext(): AudioContext | null {
@@ -46,6 +53,12 @@ class SoundFXManager {
   }
 
   public playCollisionSound(): void {
+    // Hundreds of orbs clash every second — throttle so the chatter stays
+    // a crisp teeth-clack instead of constant noise.
+    const nowMs = Date.now();
+    if (nowMs - this.lastCollisionAt < 90) return;
+    this.lastCollisionAt = nowMs;
+
     const ctx = this.getContext();
     if (!ctx) return;
 
