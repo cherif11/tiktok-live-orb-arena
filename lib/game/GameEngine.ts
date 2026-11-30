@@ -976,7 +976,7 @@ export class GameEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
       const fontSize = Math.round(22 * pop.scale);
-      ctx.font = `800 ${fontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${fontSize}px Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 5;
@@ -1182,24 +1182,24 @@ export class GameEngine {
       const sizeH = baseFontSize * 1.3;
       const svH = svFontSize * 1.3;
       const rectH = sizeH + lineGap + svH;
-      ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${baseFontSize}px Arial, sans-serif`;
       const sizeTextW = ctx.measureText(sizeText).width;
-      ctx.font = `800 ${svFontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${svFontSize}px Arial, sans-serif`;
       const svTextW = ctx.measureText(survivalText).width;
       const rectW = Math.max(sizeTextW, svTextW) + baseFontSize * 0.95;
       this.drawLabelRect(ctx, x, y, rectW, rectH);
       const sizeY = y - rectH / 2 + sizeH / 2;
       const survivalY = y + rectH / 2 - svH / 2;
-      ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${baseFontSize}px Arial, sans-serif`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(sizeText, x, sizeY);
-      ctx.font = `800 ${svFontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${svFontSize}px Arial, sans-serif`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(survivalText, x, survivalY);
     } else {
       // Small orbs: size number only
       const singleFontSize = Math.max(10, Math.min(22, Math.round(r * 0.65)));
-      ctx.font = `800 ${singleFontSize}px var(--font-sans), sans-serif`;
+      ctx.font = `800 ${singleFontSize}px Arial, sans-serif`;
       const singleTextW = ctx.measureText(sizeText).width;
       this.drawLabelRect(ctx, x, y, singleTextW + singleFontSize * 0.9, singleFontSize * 1.35);
       ctx.fillStyle = '#FFFFFF';
