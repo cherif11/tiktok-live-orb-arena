@@ -64,45 +64,50 @@ class SoundFXManager {
 
     const now = ctx.currentTime;
 
-    // Layer 1: loud crunchy teeth-clack — filtered white-noise burst.
-    // (Was a 40ms whisper at 0.35 gain; now 120ms at 0.9.)
-    const bufferSize = ctx.sampleRate * 0.12;
+    // Metallic teeth-clink: sharp high-frequency noise snap + inharmonic
+    // high partials that ring briefly, like two metal pieces clicking.
+    // (The low triangle "thock" underneath was what made it sound like a drum.)
+    const bufferSize = ctx.sampleRate * 0.06;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
     }
 
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
 
     const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1800 + Math.random() * 600, now);
-    filter.Q.setValueAtTime(2, now);
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(3500, now);
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.9, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    noiseGain.gain.setValueAtTime(0.55, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
 
     noise.connect(filter);
     filter.connect(noiseGain);
     noiseGain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.12);
+    noise.stop(now + 0.06);
 
-    // Layer 2: low body "thock" so the clack is felt, not just hiss.
-    const thock = ctx.createOscillator();
-    const thockGain = ctx.createGain();
-    thock.type = 'triangle';
-    thock.frequency.setValueAtTime(300, now);
-    thock.frequency.exponentialRampToValueAtTime(120, now + 0.09);
-    thockGain.gain.setValueAtTime(0.5, now);
-    thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-    thock.connect(thockGain);
-    thockGain.connect(ctx.destination);
-    thock.start(now);
-    thock.stop(now + 0.1);
+    // Metallic ring: a few inharmonic high sine partials, quick decay.
+    const base = 1150 + Math.random() * 250;
+    const partials = [1, 1.51, 2.09, 2.74];
+    partials.forEach((ratio, i) => {
+      const osc = ctx.createOscillator();
+      const oscGain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * ratio, now);
+      const peak = 0.28 - i * 0.05;
+      const decay = 0.16 - i * 0.03;
+      oscGain.gain.setValueAtTime(peak, now);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + decay);
+    });
   }
 }
 
