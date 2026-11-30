@@ -294,7 +294,10 @@ export class GameEngine {
     const score = Math.max(0.5, params.initialScore ?? 1.5);
     const mass = scoreToInitialMass(score);
     const radius = massToRadius(mass);
-    const maxHealth = Math.max(10, Math.round(score * 2.5 + 20));
+    // ONE number is size and survival together: health mirrors mass.
+    // A bigger number means a bigger orb and more survival; gifts raise
+    // it, tooth clashes drain it, and at ~0 the orb dies.
+    const maxHealth = Math.max(1, Math.round(mass));
     const health = maxHealth;
 
     // Spawn near center-ish or distributed across the arena avoiding direct center overlap
@@ -652,6 +655,8 @@ export class GameEngine {
         p.mass += (p.targetMass - p.mass) * Math.min(1, dt * 5.5);
         p.radius = massToRadius(p.mass);
       }
+      // Health is the same single number as mass (size = survival).
+      p.health = Math.max(0, Math.round(p.mass));
 
       // Rotation & effect timers (spin speed increases with giftCount)
       if (p.effects.spinSpeed > 0) {
@@ -722,9 +727,9 @@ export class GameEngine {
       }
     }
 
-    // Check for defeated orbs (health <= 0) and respawn them
+    // Check for defeated orbs (single number drained to ~0) and respawn them
     for (let i = list.length - 1; i >= 0; i--) {
-      if (list[i].health <= 0) {
+      if (list[i].targetMass <= 2) {
         const dead = list[i];
         this.spawnBurstRing(dead, '#FB7185', 2.0);
         this.removePlayer(dead.userId);
@@ -818,16 +823,16 @@ export class GameEngine {
             if (Math.abs(velAlongNormal) > 35 && Math.random() < 0.55) {
               soundFX.playCollisionSound();
 
-              // Decrease health on tooth clash collision
+              // Tooth clash drains the single number itself: the orb
+              // shrinks and loses survival at once (6% per hard clash).
+              // At ~0 it dies (see the defeated-orbs check in stepPhysics).
               if (!a.effects.shield) {
-                a.health = Math.max(0, a.health - 1);
                 a.score = Math.max(0.5, a.score * 0.992);
-                a.targetMass = Math.max(15, a.targetMass * 0.985);
+                a.targetMass = Math.max(2, a.targetMass * 0.94);
               }
               if (!b.effects.shield) {
-                b.health = Math.max(0, b.health - 1);
                 b.score = Math.max(0.5, b.score * 0.992);
-                b.targetMass = Math.max(15, b.targetMass * 0.985);
+                b.targetMass = Math.max(2, b.targetMass * 0.94);
               }
             }
 
@@ -1162,49 +1167,24 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // 7. Numbers only, inside each orb — ONE plain translucent grey
-    // rectangle holding both numbers. No rim, no heart, no letters, no names.
-    // Top line: SIZE (mass). Bottom line: SURVIVAL (health) — tooth
-    // clashes drain it; at 0 the orb dies in a red burst and a new orb
-    // spawns (see stepPhysics).
-    const sizeText = formatOrbScore(orb.mass);
-    const survivalText = `${orb.health}`;
+    // 7. ONE number only, inside each orb, on one plain translucent grey
+    // rectangle. No rim, no heart, no letters, no names.
+    // The single number IS size and survival together: the bigger it is,
+    // the bigger the orb and the longer it survives; tooth clashes drain
+    // it, gifts raise it, and at ~0 the orb dies.
+    const numberText = formatOrbScore(orb.mass);
     const baseFontSize = Math.max(11, Math.min(38, Math.round(r * 0.42)));
 
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // If orb is large enough, show both numbers in one rectangle
-    if (r >= 24) {
-      const svFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
-      const lineGap = Math.max(2, baseFontSize * 0.14);
-      const sizeH = baseFontSize * 1.3;
-      const svH = svFontSize * 1.3;
-      const rectH = sizeH + lineGap + svH;
-      ctx.font = `800 ${baseFontSize}px Arial, sans-serif`;
-      const sizeTextW = ctx.measureText(sizeText).width;
-      ctx.font = `800 ${svFontSize}px Arial, sans-serif`;
-      const svTextW = ctx.measureText(survivalText).width;
-      const rectW = Math.max(sizeTextW, svTextW) + baseFontSize * 0.95;
-      this.drawLabelRect(ctx, x, y, rectW, rectH);
-      const sizeY = y - rectH / 2 + sizeH / 2;
-      const survivalY = y + rectH / 2 - svH / 2;
-      ctx.font = `800 ${baseFontSize}px Arial, sans-serif`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(sizeText, x, sizeY);
-      ctx.font = `800 ${svFontSize}px Arial, sans-serif`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(survivalText, x, survivalY);
-    } else {
-      // Small orbs: size number only
-      const singleFontSize = Math.max(10, Math.min(22, Math.round(r * 0.65)));
-      ctx.font = `800 ${singleFontSize}px Arial, sans-serif`;
-      const singleTextW = ctx.measureText(sizeText).width;
-      this.drawLabelRect(ctx, x, y, singleTextW + singleFontSize * 0.9, singleFontSize * 1.35);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(sizeText, x, y);
-    }
+    const fontSize = r >= 24 ? baseFontSize : Math.max(10, Math.min(22, Math.round(r * 0.65)));
+    ctx.font = `800 ${fontSize}px Arial, sans-serif`;
+    const textW = ctx.measureText(numberText).width;
+    this.drawLabelRect(ctx, x, y, textW + fontSize * 0.9, fontSize * 1.35);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(numberText, x, y);
     ctx.restore();
   }
 
