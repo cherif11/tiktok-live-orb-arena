@@ -1195,6 +1195,7 @@ export class GameEngine {
     // The single number IS size and survival together: the bigger it is,
     // the bigger the orb and the longer it survives; tooth clashes drain
     // it, gifts raise it, and at ~0 the orb dies.
+    // The number sits at the BOTTOM of the circle, not the middle.
     const numberText = formatOrbScore(orb.mass);
     const baseFontSize = Math.max(11, Math.min(38, Math.round(r * 0.42)));
 
@@ -1205,9 +1206,13 @@ export class GameEngine {
     const fontSize = r >= 24 ? baseFontSize : Math.max(10, Math.min(22, Math.round(r * 0.65)));
     ctx.font = `800 ${fontSize}px Arial, sans-serif`;
     const textW = ctx.measureText(numberText).width;
-    this.drawLabelRect(ctx, x, y, textW + fontSize * 0.9, fontSize * 1.35);
+    const rectH = fontSize * 1.35;
+    // Lower the label until its bottom edge rests just inside the circle.
+    const labelOffsetY = Math.max(0, Math.min(r * 0.62, r - rectH / 2 - 2));
+    const labelY = y + labelOffsetY;
+    this.drawLabelRect(ctx, x, labelY, textW + fontSize * 0.9, rectH);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(numberText, x, y);
+    ctx.fillText(numberText, x, labelY);
     ctx.restore();
   }
 
