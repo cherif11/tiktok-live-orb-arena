@@ -153,8 +153,14 @@ export default function TikTokOrbGame() {
 
     // Browsers suspend audio until the first tap — unlock on any pointer
     // press so teeth-clash and gift sounds can play during the live.
+    // One test clack on the very first tap proves the audio path works.
+    let audioUnlocked = false;
     const unlockAudio = () => {
       soundFX.unlock();
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        soundFX.playCollisionSound();
+      }
     };
     window.addEventListener('pointerdown', unlockAudio);
 
@@ -388,7 +394,13 @@ export default function TikTokOrbGame() {
         onClick={() => {
           const next = !settings.soundEnabled;
           handleUpdateSettings({ soundEnabled: next });
-          if (next) soundFX.unlock();
+          if (next) {
+            soundFX.unlock();
+            // Audible proof the sound works: one teeth-clack right away.
+            // (Browsers block all page audio until the first tap, so the
+            // tap on this button is also what unlocks it.)
+            soundFX.playCollisionSound();
+          }
         }}
         title={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
         aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}

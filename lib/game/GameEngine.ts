@@ -1162,11 +1162,11 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // 7. Numbers only, inside each orb — each on its own plain translucent
-    // grey rectangle. No rim, no heart, no letters, no names.
-    // Top number: SIZE (mass) — how big the orb is.
-    // Bottom number: SURVIVAL (health) — tooth clashes drain it; at 0 the
-    // orb dies in a red burst and a new orb spawns (see stepPhysics).
+    // 7. Numbers only, inside each orb — ONE plain translucent grey
+    // rectangle holding both numbers. No rim, no heart, no letters, no names.
+    // Top line: SIZE (mass). Bottom line: SURVIVAL (health) — tooth
+    // clashes drain it; at 0 the orb dies in a red burst and a new orb
+    // spawns (see stepPhysics).
     const sizeText = formatOrbScore(orb.mass);
     const survivalText = `${orb.health}`;
     const baseFontSize = Math.max(11, Math.min(38, Math.round(r * 0.42)));
@@ -1175,23 +1175,25 @@ export class GameEngine {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // If orb is large enough, show both numbers on separate lines
+    // If orb is large enough, show both numbers in one rectangle
     if (r >= 24) {
-      const sizeY = y - r * 0.18;
-      const survivalY = y + r * 0.28;
-
-      // Size
+      const svFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
+      const lineGap = Math.max(2, baseFontSize * 0.14);
+      const sizeH = baseFontSize * 1.3;
+      const svH = svFontSize * 1.3;
+      const rectH = sizeH + lineGap + svH;
       ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
       const sizeTextW = ctx.measureText(sizeText).width;
-      this.drawLabelRect(ctx, x, sizeY, sizeTextW + baseFontSize * 0.9, baseFontSize * 1.35);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(sizeText, x, sizeY);
-
-      // Survival
-      const svFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
       ctx.font = `800 ${svFontSize}px var(--font-sans), sans-serif`;
       const svTextW = ctx.measureText(survivalText).width;
-      this.drawLabelRect(ctx, x, survivalY, svTextW + svFontSize * 0.9, svFontSize * 1.4);
+      const rectW = Math.max(sizeTextW, svTextW) + baseFontSize * 0.95;
+      this.drawLabelRect(ctx, x, y, rectW, rectH);
+      const sizeY = y - rectH / 2 + sizeH / 2;
+      const survivalY = y + rectH / 2 - svH / 2;
+      ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(sizeText, x, sizeY);
+      ctx.font = `800 ${svFontSize}px var(--font-sans), sans-serif`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(survivalText, x, survivalY);
     } else {
