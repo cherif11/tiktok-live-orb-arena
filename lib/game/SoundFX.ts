@@ -64,49 +64,61 @@ class SoundFXManager {
 
     const now = ctx.currentTime;
 
-    // Metallic teeth-clink: sharp high-frequency noise snap + inharmonic
-    // high partials that ring briefly, like two metal pieces clicking.
-    // (The low triangle "thock" underneath was what made it sound like a drum.)
-    const bufferSize = ctx.sampleRate * 0.06;
+    // Sword-friction scrape, not a click: a sustained metallic scrape.
+    // A short clink is a single impact; friction is noise that drags
+    // across the metal, so this is a ~0.4s bandpassed noise sweep plus a
+    // long thin metallic ring — a "shing", not a "tock".
+    const dur = 0.38 + Math.random() * 0.12;
+
+    const bufferSize = Math.ceil(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+      data[i] = Math.random() * 2 - 1;
     }
 
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
 
+    // Bandpass sweeping up or down at random — the friction dragging
+    // across the blade. Q keeps it metallic rather than a plain whoosh.
     const filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.setValueAtTime(3500, now);
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(2.2, now);
+    const sweepUp = Math.random() < 0.5;
+    const from = sweepUp ? 2100 + Math.random() * 500 : 4800 + Math.random() * 600;
+    const to = sweepUp ? 4800 + Math.random() * 600 : 2100 + Math.random() * 500;
+    filter.frequency.setValueAtTime(from, now);
+    filter.frequency.exponentialRampToValueAtTime(to, now + dur);
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.55, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    noiseGain.gain.setValueAtTime(0.001, now);
+    noiseGain.gain.linearRampToValueAtTime(0.42, now + 0.02);
+    noiseGain.gain.setValueAtTime(0.42, now + dur * 0.55);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
     noise.connect(filter);
     filter.connect(noiseGain);
     noiseGain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.06);
+    noise.stop(now + dur);
 
-    // Metallic ring: a few inharmonic high sine partials, quick decay.
-    const base = 1150 + Math.random() * 250;
-    const partials = [1, 1.51, 2.09, 2.74];
+    // Long thin metallic ring ("shing") trailing the scrape.
+    const base = 1500 + Math.random() * 600;
+    const partials = [1, 1.76, 2.54];
     partials.forEach((ratio, i) => {
       const osc = ctx.createOscillator();
       const oscGain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(base * ratio, now);
-      const peak = 0.28 - i * 0.05;
-      const decay = 0.16 - i * 0.03;
+      osc.frequency.exponentialRampToValueAtTime(base * ratio * 0.96, now + 0.45);
+      const peak = 0.11 - i * 0.03;
       oscGain.gain.setValueAtTime(peak, now);
-      oscGain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
       osc.connect(oscGain);
       oscGain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + decay);
+      osc.stop(now + 0.5);
     });
   }
 }
