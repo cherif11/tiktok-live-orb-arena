@@ -815,7 +815,7 @@ export class GameEngine {
             b.velocity.vx += impulse * invMassB * nx;
             b.velocity.vy += impulse * invMassB * ny;
 
-            if (Math.abs(velAlongNormal) > 35 && Math.random() < 0.22) {
+            if (Math.abs(velAlongNormal) > 35 && Math.random() < 0.45) {
               soundFX.playCollisionSound();
 
               // Decrease health on tooth clash collision
@@ -990,53 +990,17 @@ export class GameEngine {
     ctx.restore();
   }
 
-  // Dark rounded pill behind a line of text, so numbers stay readable
-  // over any avatar photo.
-  private drawPill(
+  // Plain translucent grey rectangle behind a number — no rim, no icon,
+  // no letters. Numbers only, readable over any avatar photo.
+  private drawLabelRect(
     ctx: CanvasRenderingContext2D,
     cx: number,
     cy: number,
     w: number,
     h: number,
-    fill: string,
-    stroke?: string,
-    strokeWidth = 1.5,
   ): void {
-    const rad = h / 2;
-    const x0 = cx - w / 2;
-    const y0 = cy - h / 2;
-    ctx.beginPath();
-    ctx.moveTo(x0 + rad, y0);
-    ctx.lineTo(x0 + w - rad, y0);
-    ctx.arcTo(x0 + w, y0, x0 + w, y0 + rad, rad);
-    ctx.arcTo(x0 + w, y0 + h, x0 + w - rad, y0 + h, rad);
-    ctx.arcTo(x0, y0 + h, x0, y0 + h - rad, rad);
-    ctx.arcTo(x0, y0, x0 + rad, y0, rad);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = strokeWidth;
-      ctx.stroke();
-    }
-  }
-
-  // Small solid heart for the health badge.
-  private drawHeart(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    s: number,
-    color: string,
-  ): void {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + s * 0.9);
-    ctx.bezierCurveTo(cx - s * 1.2, cy - s * 0.1, cx - s * 0.6, cy - s, cx, cy - s * 0.25);
-    ctx.bezierCurveTo(cx + s * 0.6, cy - s, cx + s * 1.2, cy - s * 0.1, cx, cy + s * 0.9);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
+    ctx.fillStyle = 'rgba(128, 128, 128, 0.55)';
+    ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
   }
 
   private drawOrb(ctx: CanvasRenderingContext2D, orb: PlayerOrb, now: number): void {
@@ -1196,79 +1160,46 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // 7. Score & health counter badges inside each orb — each number sits
-    // on its own dark pill so it stays readable over any avatar photo.
-    // Score: black pill, team-color rim, white number.
-    // Health (tooth-clash counter): dark-blue pill, cyan rim, red heart + white number.
-    const scoreText = formatOrbScore(orb.score);
-    const healthText = `${orb.health}`;
+    // 7. Numbers only, inside each orb — each on its own plain translucent
+    // grey rectangle. No rim, no heart, no letters, no names.
+    // Top number: SIZE (mass) — how big the orb is.
+    // Bottom number: SURVIVAL (health) — tooth clashes drain it; at 0 the
+    // orb dies in a red burst and a new orb spawns (see stepPhysics).
+    const sizeText = formatOrbScore(orb.mass);
+    const survivalText = `${orb.health}`;
     const baseFontSize = Math.max(11, Math.min(38, Math.round(r * 0.42)));
 
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // If orb is large enough, show both Score and Health on separate crisp lines
+    // If orb is large enough, show both numbers on separate lines
     if (r >= 24) {
-      const scoreY = y - r * 0.18;
-      const healthY = y + r * 0.28;
+      const sizeY = y - r * 0.18;
+      const survivalY = y + r * 0.28;
 
-      // Score pill
+      // Size
       ctx.font = `800 ${baseFontSize}px var(--font-sans), sans-serif`;
-      const scoreTextW = ctx.measureText(scoreText).width;
-      this.drawPill(
-        ctx,
-        x,
-        scoreY,
-        scoreTextW + baseFontSize * 0.95,
-        baseFontSize * 1.42,
-        'rgba(0, 0, 0, 0.78)',
-        teamColor,
-        Math.max(1.5, baseFontSize * 0.06),
-      );
+      const sizeTextW = ctx.measureText(sizeText).width;
+      this.drawLabelRect(ctx, x, sizeY, sizeTextW + baseFontSize * 0.9, baseFontSize * 1.35);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(scoreText, x, scoreY);
+      ctx.fillText(sizeText, x, sizeY);
 
-      // Health / Collision Counter pill
-      const hpFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
-      ctx.font = `800 ${hpFontSize}px var(--font-sans), sans-serif`;
-      const hpTextW = ctx.measureText(healthText).width;
-      const heartS = hpFontSize * 0.42;
-      const hpPillW = heartS * 2 + hpFontSize * 0.35 + hpTextW + hpFontSize * 0.9;
-      const hpPillH = hpFontSize * 1.5;
-      this.drawPill(
-        ctx,
-        x,
-        healthY,
-        hpPillW,
-        hpPillH,
-        'rgba(8, 47, 73, 0.92)',
-        'rgba(56, 189, 248, 0.85)',
-        1.2,
-      );
-      const hpLeft = x - hpPillW / 2 + hpFontSize * 0.55;
-      this.drawHeart(ctx, hpLeft + heartS * 0.8, healthY - heartS * 0.1, heartS, '#FB7185');
-      ctx.textAlign = 'left';
+      // Survival
+      const svFontSize = Math.max(9, Math.round(baseFontSize * 0.8));
+      ctx.font = `800 ${svFontSize}px var(--font-sans), sans-serif`;
+      const svTextW = ctx.measureText(survivalText).width;
+      this.drawLabelRect(ctx, x, survivalY, svTextW + svFontSize * 0.9, svFontSize * 1.4);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(healthText, hpLeft + heartS * 1.7, healthY);
-      ctx.textAlign = 'center';
+      ctx.fillText(survivalText, x, survivalY);
     } else {
-      // Small orbs: score pill only
+      // Small orbs: size number only
       const singleFontSize = Math.max(10, Math.min(22, Math.round(r * 0.65)));
       ctx.font = `800 ${singleFontSize}px var(--font-sans), sans-serif`;
-      const singleTextW = ctx.measureText(scoreText).width;
-      this.drawPill(
-        ctx,
-        x,
-        y,
-        singleTextW + singleFontSize * 0.9,
-        singleFontSize * 1.4,
-        'rgba(0, 0, 0, 0.78)',
-        teamColor,
-        1.2,
-      );
+      const singleTextW = ctx.measureText(sizeText).width;
+      this.drawLabelRect(ctx, x, y, singleTextW + singleFontSize * 0.9, singleFontSize * 1.35);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(scoreText, x, y);
+      ctx.fillText(sizeText, x, y);
     }
     ctx.restore();
   }

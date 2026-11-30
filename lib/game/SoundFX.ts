@@ -43,7 +43,7 @@ class SoundFXManager {
     osc.frequency.exponentialRampToValueAtTime(isMajor ? 1174.66 : 987.77, now + (isMajor ? 0.18 : 0.09));
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(isMajor ? 0.08 : 0.035, now + 0.015);
+    gain.gain.linearRampToValueAtTime(isMajor ? 0.25 : 0.15, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + (isMajor ? 0.28 : 0.13));
 
     osc.connect(gain);
@@ -53,8 +53,8 @@ class SoundFXManager {
   }
 
   public playCollisionSound(): void {
-    // Hundreds of orbs clash every second — throttle so the chatter stays
-    // a crisp teeth-clack instead of constant noise.
+    // Hundreds of orbs clash every second — throttle so the clacks stay
+    // distinct instead of constant noise.
     const nowMs = Date.now();
     if (nowMs - this.lastCollisionAt < 90) return;
     this.lastCollisionAt = nowMs;
@@ -63,8 +63,10 @@ class SoundFXManager {
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    // Short crunchy teeth chatter noise burst using filtered white noise + square oscillator
-    const bufferSize = ctx.sampleRate * 0.04;
+
+    // Layer 1: loud crunchy teeth-clack — filtered white-noise burst.
+    // (Was a 40ms whisper at 0.35 gain; now 120ms at 0.9.)
+    const bufferSize = ctx.sampleRate * 0.12;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -76,19 +78,31 @@ class SoundFXManager {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2400 + Math.random() * 800, now);
-    filter.Q.setValueAtTime(3.5, now);
+    filter.frequency.setValueAtTime(1800 + Math.random() * 600, now);
+    filter.Q.setValueAtTime(2, now);
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.35, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.9, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
     noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.08);
+    noise.stop(now + 0.12);
+
+    // Layer 2: low body "thock" so the clack is felt, not just hiss.
+    const thock = ctx.createOscillator();
+    const thockGain = ctx.createGain();
+    thock.type = 'triangle';
+    thock.frequency.setValueAtTime(300, now);
+    thock.frequency.exponentialRampToValueAtTime(120, now + 0.09);
+    thockGain.gain.setValueAtTime(0.5, now);
+    thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    thock.connect(thockGain);
+    thockGain.connect(ctx.destination);
+    thock.start(now);
+    thock.stop(now + 0.1);
   }
 }
 
