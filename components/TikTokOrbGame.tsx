@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
-import DeveloperPanel from '@/components/DeveloperPanel';
+import ControlPanel, { GiftCounters } from '@/components/ControlPanel';
 import { DEFAULT_GIFTS, DEFAULT_TEAMS, WORLD_CONFIG } from '@/config/gameConfig';
 import { GameEngine } from '@/lib/game/GameEngine';
 import { soundFX } from '@/lib/game/SoundFX';
@@ -66,6 +66,17 @@ export default function TikTokOrbGame() {
   const [devOpen, setDevOpen] = useState(false);
   const [devPlayers, setDevPlayers] = useState<PlayerOrb[]>([]);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
+  const [volume, setVolume] = useState(1);
+  const [simSpeed, setSimSpeed] = useState(1);
+  const [giftCounters, setGiftCounters] = useState<GiftCounters>({
+    roses: 0,
+    hearts: 0,
+    large: 0,
+    coins: 0,
+  });
+  const [sseKey, setSseKey] = useState(0);
+  const [sseConnected, setSseConnected] = useState(false);
+  const [cleanMode, setCleanMode] = useState(false);
   const [wsUrl, setWsUrl] = useState('ws://localhost:8081');
   const [adapterStatus, setAdapterStatus] = useState<{
     mode: TikTokAdapterMode;
@@ -126,6 +137,17 @@ export default function TikTokOrbGame() {
 
     const unsubGift = adapter.on('gift', (payload) => {
       engine.handleGift(payload);
+      // Counters for the control panel's gifts tab.
+      const cfg = giftsRef.current.find((g) => g.id === payload.giftId);
+      const repeats = payload.repeatCount ?? 1;
+      setGiftCounters((prev) => ({
+        roses: prev.roses + (payload.giftId === 'rose' ? repeats : 0),
+        hearts: prev.hearts + (payload.giftId === 'finger_heart' ? repeats : 0),
+        large:
+          prev.large +
+          (payload.giftId === 'galaxy' || payload.giftId === 'lion' ? repeats : 0),
+        coins: prev.coins + (cfg ? cfg.coins * repeats : 0),
+      }));
     });
 
     const unsubJoin = adapter.on('join', (payload) => {
@@ -185,6 +207,7 @@ export default function TikTokOrbGame() {
     if (typeof EventSource === 'undefined') return;
     const es = new EventSource('/api/gift-stream');
     es.onopen = () => {
+      setSseConnected(true);
       adapterRef.current?.stopSimulator();
       setAdapterStatus({ mode: 'websocket', connected: true, label: 'Live SSE Connected' });
     };
@@ -211,12 +234,13 @@ export default function TikTokOrbGame() {
       }
     };
     es.onerror = () => {
+      setSseConnected(false);
       // EventSource retries automatically.
     };
     return () => {
       es.close();
     };
-  }, []);
+  }, [sseKey]);
 
   // Keep Dev Panel player roster synced when open
   useEffect(() => {
@@ -318,6 +342,62 @@ export default function TikTokOrbGame() {
     });
   }, []);
 
+  const handleToggleSound = useCallback(() => {
+    const next = !settings.soundEnabled;
+    handleUpdateSettings({ soundEnabled: next });
+    if (next) {
+      soundFX.unlock();
+      soundFX.playCollisionSound();
+    }
+  }, [settings.soundEnabled, handleUpdateSettings]);
+
+  const handleVolumeChange = useCallback((v: number) => {
+    setVolume(v);
+    soundFX.setVolume(v);
+  }, []);
+
+  const handleSimSpeedChange = useCallback((v: number) => {
+    setSimSpeed(v);
+    adapterRef.current?.setSimulatorSpeed(v);
+  }, []);
+
+  // Test gift to the selected player, or a random orb when none selected.
+  const handleSendTestGiftRandom = useCallback(
+    (giftId: string, repeatCount: number) => {
+      const players = engineRef.current?.getAllPlayers() || [];
+      if (players.length === 0) return;
+      const target =
+        players.find((p) => p.userId === selectedPlayerId) ||
+        players[Math.floor(Math.random() * players.length)];
+      adapterRef.current?.emitGift({
+        userId: target.userId,
+        username: target.username,
+        profilePicture: target.profilePicture,
+        giftId,
+        repeatCount,
+        teamId: target.team,
+      });
+    },
+    [selectedPlayerId]
+  );
+
+  // Custom gift from a named sender — the gift itself creates the sender's
+  // orb if they are not in the arena yet.
+  const handleSendCustomGift = useCallback((giftId: string, senderName: string, quantity: number) => {
+    const cleanName = senderName.trim() || 'مشاهد';
+    adapterRef.current?.emitGift({
+      userId: `tt_${cleanName}_${Date.now()}`,
+      username: cleanName,
+      giftId,
+      giftName: giftId,
+      repeatCount: Math.max(1, quantity),
+    });
+  }, []);
+
+  const handleReconnectSse = useCallback(() => {
+    setSseKey((k) => k + 1);
+  }, []);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragRef.current = {
       active: true,
@@ -388,45 +468,54 @@ export default function TikTokOrbGame() {
         />
       </div>
 
-      {/* Sound on/off (teeth-clash + gift sounds) — bottom-left, always visible */}
-      <button
-        type="button"
-        onClick={() => {
-          const next = !settings.soundEnabled;
-          handleUpdateSettings({ soundEnabled: next });
-          if (next) {
-            soundFX.unlock();
-            // Audible proof the sound works: one teeth-clack right away.
-            // (Browsers block all page audio until the first tap, so the
-            // tap on this button is also what unlocks it.)
-            soundFX.playCollisionSound();
-          }
-        }}
-        title={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
-        aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
-        className="fixed bottom-3 left-3 z-40 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white/60 hover:text-white border border-white/10 backdrop-blur-md transition-colors opacity-45 hover:opacity-100"
-      >
-        {settings.soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-      </button>
+      {/* Sound on/off (teeth-clash + gift sounds) — bottom-left, always visible
+          (hidden in clean broadcast mode) */}
+      {!cleanMode && (
+        <button
+          type="button"
+          onClick={handleToggleSound}
+          title={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+          aria-label={settings.soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}
+          className="fixed bottom-3 left-3 z-40 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white/60 hover:text-white border border-white/10 backdrop-blur-md transition-colors opacity-45 hover:opacity-100"
+        >
+          {settings.soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+        </button>
+      )}
 
-      {/* Discreet Hidden Developer Panel Trigger (Press D or click corner trigger) */}
-      <button
-        type="button"
-        onClick={() => setDevOpen((v) => !v)}
-        title="لوحة المطور (D)"
-        aria-label="فتح لوحة المطور"
-        className="fixed bottom-3 right-3 z-40 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white/60 hover:text-white border border-white/10 backdrop-blur-md transition-colors opacity-45 hover:opacity-100"
-      >
-        <SlidersHorizontal className="h-4 w-4" />
-      </button>
+      {/* Discreet Hidden Control Panel Trigger (Press D or click corner trigger;
+          hidden in clean broadcast mode — a small dot reopens the panel) */}
+      {!cleanMode ? (
+        <button
+          type="button"
+          onClick={() => setDevOpen((v) => !v)}
+          title="لوحة التحكم (D)"
+          aria-label="فتح لوحة التحكم"
+          className="fixed bottom-3 right-3 z-40 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white/60 hover:text-white border border-white/10 backdrop-blur-md transition-colors opacity-45 hover:opacity-100"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setDevOpen(true)}
+          title="فتح لوحة التحكم"
+          aria-label="فتح لوحة التحكم"
+          className="fixed bottom-3 right-3 z-40 h-2.5 w-2.5 rounded-full bg-white/25 hover:bg-white/60 transition-colors"
+        />
+      )}
 
-      {/* Hidden Developer Control Panel */}
-      <DeveloperPanel
+      {/* Broadcast Control Panel (Chronicle-style, Orb Arena system) */}
+      <ControlPanel
         isOpen={devOpen}
         onClose={() => setDevOpen(false)}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
         onResetArena={() => engineRef.current?.resetArena()}
+        onToggleSound={handleToggleSound}
+        volume={volume}
+        onVolumeChange={handleVolumeChange}
+        simSpeed={simSpeed}
+        onSimSpeedChange={handleSimSpeedChange}
         players={devPlayers}
         selectedPlayerId={selectedPlayerId}
         onSelectPlayerId={setSelectedPlayerId}
@@ -434,6 +523,9 @@ export default function TikTokOrbGame() {
         onUpdateTeam={handleUpdateTeam}
         gifts={gifts}
         onUpdateGift={handleUpdateGift}
+        giftCounters={giftCounters}
+        onSendTestGiftRandom={handleSendTestGiftRandom}
+        onSendCustomGift={handleSendCustomGift}
         onAddPlayer={handleAddPlayer}
         onRemovePlayer={handleRemovePlayer}
         onSendTestGift={handleSendTestGift}
@@ -442,6 +534,10 @@ export default function TikTokOrbGame() {
         onToggleSpikes={(id) => engineRef.current?.togglePlayerSpikes(id)}
         onToggleHalo={(id) => engineRef.current?.togglePlayerHalo(id)}
         adapterStatus={adapterStatus}
+        sseConnected={sseConnected}
+        onReconnectSse={handleReconnectSse}
+        cleanMode={cleanMode}
+        onCleanModeChange={setCleanMode}
         wsUrl={wsUrl}
         onChangeWsUrl={setWsUrl}
         onConnectWs={() => adapterRef.current?.connectWebSocket(wsUrl)}

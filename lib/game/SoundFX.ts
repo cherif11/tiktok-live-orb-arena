@@ -1,10 +1,29 @@
 class SoundFXManager {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private volume = 1;
   private enabled = false;
   private lastCollisionAt = 0;
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+  }
+
+  // Master volume (0 = silent, 1 = full, up to 2 = boosted). All game
+  // sounds route through this one gain node.
+  public setVolume(v: number): void {
+    this.volume = Math.min(2, Math.max(0, v));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  private out(ctx: AudioContext): GainNode | AudioDestinationNode {
+    return this.masterGain ?? ctx.destination;
   }
 
   // Call from a user gesture (tap/click): browsers keep the AudioContext
@@ -19,6 +38,9 @@ class SoundFXManager {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.volume;
+        this.masterGain.connect(this.ctx.destination);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -47,7 +69,7 @@ class SoundFXManager {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + (isMajor ? 0.28 : 0.13));
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     osc.start(now);
     osc.stop(now + (isMajor ? 0.3 : 0.14));
   }
@@ -134,7 +156,7 @@ class SoundFXManager {
 
     noise.connect(filter);
     filter.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
+    noiseGain.connect(this.out(ctx));
     noise.start(now);
     noise.stop(now + dur);
 
@@ -152,7 +174,7 @@ class SoundFXManager {
     lowGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     lowNoise.connect(lowFilter);
     lowFilter.connect(lowGain);
-    lowGain.connect(ctx.destination);
+    lowGain.connect(this.out(ctx));
     lowNoise.start(now);
     lowNoise.stop(now + dur);
 
@@ -164,7 +186,7 @@ class SoundFXManager {
     tickGain.gain.setValueAtTime(0.13 * gainScale, now);
     tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
     tick.connect(tickGain);
-    tickGain.connect(ctx.destination);
+    tickGain.connect(this.out(ctx));
     tick.start(now);
     tick.stop(now + 0.05);
 
@@ -181,7 +203,7 @@ class SoundFXManager {
       oscGain.gain.setValueAtTime(peak, now);
       oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
       osc.connect(oscGain);
-      oscGain.connect(ctx.destination);
+      oscGain.connect(this.out(ctx));
       osc.start(now);
       osc.stop(now + 0.5);
     });

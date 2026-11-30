@@ -1,3 +1,4 @@
+import { AVATAR_ALBUM } from '@/config/avatarAlbum';
 import { SAMPLE_COMMENTS, SAMPLE_USERNAMES } from '@/config/gameConfig';
 import {
   GiftConfig,
@@ -43,6 +44,21 @@ export class TikTokLiveAdapter {
   private ws: WebSocket | null = null;
   private simTimer: ReturnType<typeof setInterval> | null = null;
   private simCounter = 0;
+  // Simulator speed multiplier: 1x = one gift every ~950ms, 5x = every ~190ms.
+  private simSpeed = 1;
+
+  // How fast the simulated crowd sends gifts (1x-5x). Restarts the timer
+  // so the new pace applies immediately.
+  public setSimulatorSpeed(multiplier: number): void {
+    this.simSpeed = Math.min(5, Math.max(1, multiplier));
+    if (this.simTimer) {
+      this.startSimulator();
+    }
+  }
+
+  public getSimulatorSpeed(): number {
+    return this.simSpeed;
+  }
 
   private getGifts: () => GiftConfig[] = () => [];
   private getTeams: () => TeamConfig[] = () => [];
@@ -116,10 +132,22 @@ export class TikTokLiveAdapter {
         profilePicture = picked.profilePicture;
         teamId = picked.teamId;
       } else {
-        const baseName = SAMPLE_USERNAMES[Math.floor(Math.random() * SAMPLE_USERNAMES.length)];
-        const suffix = Math.floor(10 + Math.random() * 89);
-        username = `${baseName}_${suffix}`;
-        userId = `tt_${username}`;
+        // Newcomers also come from the Chronicle avatar album (real photo
+        // + name) instead of generated placeholder names.
+        const albumAvatar =
+          AVATAR_ALBUM.length > 0
+            ? AVATAR_ALBUM[Math.floor(Math.random() * AVATAR_ALBUM.length)]
+            : null;
+        if (albumAvatar) {
+          username = albumAvatar.name;
+          profilePicture = albumAvatar.avatarUrl;
+          userId = `tt_${username}_${Date.now()}_${this.simCounter}`;
+        } else {
+          const baseName = SAMPLE_USERNAMES[Math.floor(Math.random() * SAMPLE_USERNAMES.length)];
+          const suffix = Math.floor(10 + Math.random() * 89);
+          username = `${baseName}_${suffix}`;
+          userId = `tt_${username}`;
+        }
         teamId = teams[Math.floor(Math.random() * teams.length)].id;
       }
 
@@ -172,7 +200,7 @@ export class TikTokLiveAdapter {
           likeCount: Math.floor(8 + Math.random() * 35),
         });
       }
-    }, 950);
+    }, Math.round(950 / this.simSpeed));
 
     this.emitStatus(true, 'Live Simulation Active');
   }

@@ -36,22 +36,39 @@ function hashString(input: string): number {
 
 export class AvatarCache {
   private cache = new Map<string, HTMLCanvasElement>();
-  private loadingUrls = new Set<string>();
+  // Finished photo canvases shared by URL: many orbs can show the same
+  // album photo, so the image is decoded once and reused by all of them.
+  private loadedUrlCanvas = new Map<string, HTMLCanvasElement>();
+  // Orb keys waiting on each in-flight photo URL.
+  private pendingUrlKeys = new Map<string, Set<string>>();
   private dataUrlCache = new Map<string, string>();
+
+  private static isPhotoUrl(url: string): boolean {
+    return (
+      url.startsWith('http://') ||
+      url.startsWith('https://') ||
+      url.startsWith('data:image/') ||
+      url.startsWith('/') // Same-origin album photo, e.g. /avatars/avatar-01.jpg
+    );
+  }
 
   public getAvatarCanvas(key: string, username: string, profilePicture?: string): HTMLCanvasElement {
     const existing = this.cache.get(key);
     if (existing) return existing;
 
+    // A finished album photo is reused directly — no re-decode per orb.
+    if (profilePicture && AvatarCache.isPhotoUrl(profilePicture)) {
+      const loaded = this.loadedUrlCanvas.get(profilePicture);
+      if (loaded) {
+        this.cache.set(key, loaded);
+        return loaded;
+      }
+    }
+
     const canvas = this.renderProceduralPortrait(key, username);
     this.cache.set(key, canvas);
 
-    if (
-      profilePicture &&
-      (profilePicture.startsWith('http://') ||
-        profilePicture.startsWith('https://') ||
-        profilePicture.startsWith('data:image/'))
-    ) {
+    if (profilePicture && AvatarCache.isPhotoUrl(profilePicture)) {
       this.loadRemoteAvatar(key, profilePicture);
     }
 
@@ -59,12 +76,7 @@ export class AvatarCache {
   }
 
   public getAvatarDataUrl(key: string, username: string, profilePicture?: string): string {
-    if (
-      profilePicture &&
-      (profilePicture.startsWith('http://') ||
-        profilePicture.startsWith('https://') ||
-        profilePicture.startsWith('data:image/'))
-    ) {
+    if (profilePicture && AvatarCache.isPhotoUrl(profilePicture)) {
       return profilePicture;
     }
     const cached = this.dataUrlCache.get(key);
@@ -78,8 +90,22 @@ export class AvatarCache {
   }
 
   private loadRemoteAvatar(key: string, url: string): void {
-    if (typeof Image === 'undefined' || this.loadingUrls.has(url)) return;
-    this.loadingUrls.add(url);
+    if (typeof Image === 'undefined') return;
+
+    // Already decoded: upgrade this orb's canvas immediately.
+    const loaded = this.loadedUrlCanvas.get(url);
+    if (loaded) {
+      this.cache.set(key, loaded);
+      return;
+    }
+
+    // Already loading: queue this orb behind the same download.
+    const pending = this.pendingUrlKeys.get(url);
+    if (pending) {
+      pending.add(key);
+      return;
+    }
+    this.pendingUrlKeys.set(url, new Set([key]));
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -104,13 +130,20 @@ export class AvatarCache {
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
         ctx.restore();
 
-        this.cache.set(key, off);
+        this.loadedUrlCanvas.set(url, off);
+        // Upgrade every orb waiting on this photo, not just the first.
+        const keys = this.pendingUrlKeys.get(url);
+        if (keys) {
+          keys.forEach((k) => this.cache.set(k, off));
+          this.pendingUrlKeys.delete(url);
+        }
       } catch {
         // Keep procedural fallback if image fails CORS or decode
+        this.pendingUrlKeys.delete(url);
       }
     };
     img.onerror = () => {
-      this.loadingUrls.delete(url);
+      this.pendingUrlKeys.delete(url);
     };
     img.src = url;
   }

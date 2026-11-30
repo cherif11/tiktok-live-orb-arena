@@ -1,3 +1,4 @@
+import { AVATAR_ALBUM, AvatarParticipant } from '@/config/avatarAlbum';
 import { SAMPLE_USERNAMES, WORLD_CONFIG } from '@/config/gameConfig';
 import { AvatarCache } from '@/lib/game/AvatarCache';
 import { soundFX } from '@/lib/game/SoundFX';
@@ -95,6 +96,23 @@ export class GameEngine {
   private lastSnapshotTime = 0;
   private onSnapshot: ((snapshot: EngineSnapshot) => void) | null = null;
   private botIdCounter = 0;
+  // Shuffled deck of Chronicle album avatars: each bot draws the next
+  // card, no repeats until all 74 have been used, then it reshuffles.
+  private avatarDeck: number[] = [];
+
+  // Draw the next album participant (name + real photo) for a bot orb.
+  private drawAlbumAvatar(): AvatarParticipant | null {
+    if (AVATAR_ALBUM.length === 0) return null;
+    if (this.avatarDeck.length === 0) {
+      this.avatarDeck = AVATAR_ALBUM.map((_, i) => i);
+      for (let i = this.avatarDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.avatarDeck[i], this.avatarDeck[j]] = [this.avatarDeck[j], this.avatarDeck[i]];
+      }
+    }
+    const idx = this.avatarDeck.pop();
+    return idx === undefined ? null : AVATAR_ALBUM[idx];
+  }
 
   constructor(
     initialTeams: TeamConfig[],
@@ -549,9 +567,13 @@ export class GameEngine {
 
   private spawnProceduralPlayer(index: number, total: number): void {
     this.botIdCounter++;
-    const baseName = SAMPLE_USERNAMES[index % SAMPLE_USERNAMES.length];
-    const username = index < SAMPLE_USERNAMES.length ? baseName : `${baseName}_${this.botIdCounter}`;
+    // Bots use the Chronicle avatar album (real photos + names) instead
+    // of the old generated default portraits.
+    const albumAvatar = this.drawAlbumAvatar();
+    const baseName = albumAvatar?.name ?? SAMPLE_USERNAMES[index % SAMPLE_USERNAMES.length];
+    const username = albumAvatar ? baseName : index < SAMPLE_USERNAMES.length ? baseName : `${baseName}_${this.botIdCounter}`;
     const userId = `arena_${this.botIdCounter}_${baseName}`;
+    const profilePicture = albumAvatar?.avatarUrl;
     const team = this.teams[index % this.teams.length]?.id || 'red';
 
     // Realistic power-law size distribution matching the reference (several giant 4.5K orbs, medium cluster, hundreds of small orbs)
@@ -604,6 +626,7 @@ export class GameEngine {
     this.upsertPlayer({
       userId,
       username,
+      profilePicture,
       teamId: team,
       initialScore: score,
       initialGiftCount,
