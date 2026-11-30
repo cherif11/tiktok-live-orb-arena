@@ -18,6 +18,20 @@ export const metadata: Metadata = {
   title: 'TikTok LIVE Orb Arena',
   description:
     'Interactive 9:16 TikTok LIVE circular orb game with real-time HTML5 Canvas physics, gift effects, team battles, and TikTokLiveAdapter.',
+  manifest: '/manifest.webmanifest',
+  themeColor: '#050507',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Orb Arena',
+  },
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   openGraph: {
     title: 'TikTok LIVE Orb Arena',
     description:

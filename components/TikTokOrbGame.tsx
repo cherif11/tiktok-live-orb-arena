@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import ControlPanel, { GiftCounters } from '@/components/ControlPanel';
+import InstallButton from '@/components/InstallButton';
 import { DEFAULT_GIFTS, DEFAULT_TEAMS, WORLD_CONFIG } from '@/config/gameConfig';
 import { GameEngine } from '@/lib/game/GameEngine';
 import { soundFX } from '@/lib/game/SoundFX';
@@ -480,6 +481,14 @@ export default function TikTokOrbGame() {
         >
           {settings.soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
         </button>
+      )}
+
+      {/* Download/install the game as a PWA (like Chronicle Scroll Live) —
+          bottom-left next to the sound button, hidden in clean mode */}
+      {!cleanMode && (
+        <div className="fixed bottom-3 left-14 z-40">
+          <InstallButton />
+        </div>
       )}
 
       {/* Discreet Hidden Control Panel Trigger (Press D or click corner trigger;
