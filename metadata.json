@@ -1,0 +1,6 @@
+{
+  "name": "TikTok LIVE Orb Arena",
+  "description": "Real-time 9:16 TikTok LIVE interactive circular orb battle game powered by HTML5 Canvas, spatial physics, and a modular TikTokLiveAdapter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
