@@ -999,7 +999,9 @@ export class GameEngine {
     w: number,
     h: number,
   ): void {
-    ctx.fillStyle = 'rgba(128, 128, 128, 0.55)';
+    // Darker grey so white numbers stay readable over bright avatar faces
+    // (the first 0.55 grey washed out against photos).
+    ctx.fillStyle = 'rgba(64, 64, 64, 0.8)';
     ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
   }
 
