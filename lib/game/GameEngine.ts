@@ -539,16 +539,20 @@ export class GameEngine {
       initialScore: 8,
       isBot: false,
     });
+    // Cap a batched like event so tapping can't farm huge mass.
+    const likes = Math.min(5, Math.max(1, payload.likeCount ?? 1));
     if (!existing) {
       // Fresh profile: short shield so it isn't eaten instantly.
       orb.effects.shield = true;
       orb.effects.shieldUntil = performance.now() + 12000;
       this.spawnBurstRing(orb, '#4ADE80', 1.4);
-      this.spawnFloatingPopup(orb, '❤', '#4ADE80', 1);
     } else {
-      orb.targetMass = Math.min(9000, orb.targetMass + 0.5);
-      orb.score += 0.1;
+      orb.targetMass = Math.min(9000, orb.targetMass + 1 * likes);
+      orb.score += 0.5 * likes;
     }
+    // Number popup on the picture with every tap so the tapper
+    // recognizes their own orb by the reacting number.
+    this.spawnFloatingPopup(orb, `+${likes}`, '#FB7185', 1);
     return orb;
   }
 
