@@ -77,6 +77,11 @@ export default function TikTokOrbGame() {
   });
   const [sseKey, setSseKey] = useState(0);
   const [sseConnected, setSseConnected] = useState(false);
+  const [likesShowProfile, setLikesShowProfile] = useState(true);
+  const likesShowProfileRef = useRef(true);
+  useEffect(() => {
+    likesShowProfileRef.current = likesShowProfile;
+  }, [likesShowProfile]);
   const [cleanMode, setCleanMode] = useState(false);
   const [wsUrl, setWsUrl] = useState('ws://localhost:8081');
   const [adapterStatus, setAdapterStatus] = useState<{
@@ -161,6 +166,10 @@ export default function TikTokOrbGame() {
       });
     });
 
+    const unsubLike = adapter.on('like', (payload) => {
+      engine.handleLike(payload);
+    });
+
     const unsubStatus = adapter.on('status', (status) => {
       setAdapterStatus(status);
     });
@@ -192,6 +201,7 @@ export default function TikTokOrbGame() {
       window.removeEventListener('pointerdown', unlockAudio);
       unsubGift();
       unsubJoin();
+      unsubLike();
       unsubStatus();
       adapter.destroy();
       engine.stop();
@@ -215,13 +225,27 @@ export default function TikTokOrbGame() {
     es.onmessage = (msg) => {
       try {
         const data = JSON.parse(msg.data) as {
+          type?: string;
           giftName?: string;
           giftId?: string;
           senderName?: string;
           senderAvatarUrl?: string;
           quantity?: number;
+          likeCount?: number;
         };
-        if (!data || !data.giftName || !data.senderName) return;
+        if (!data) return;
+        // Real TikTok tap/like: show the tapper's profile as an orb.
+        if (data.type === 'like' && data.senderName) {
+          if (!likesShowProfileRef.current) return;
+          adapterRef.current?.emitLike({
+            userId: `tt_${data.senderName}`,
+            username: data.senderName,
+            profilePicture: data.senderAvatarUrl,
+            likeCount: Math.max(1, Number(data.likeCount) || 1),
+          });
+          return;
+        }
+        if (!data.giftName || !data.senderName) return;
         adapterRef.current?.emitGift({
           userId: `tt_${data.senderName}`,
           username: data.senderName,
@@ -533,6 +557,8 @@ export default function TikTokOrbGame() {
         gifts={gifts}
         onUpdateGift={handleUpdateGift}
         giftCounters={giftCounters}
+        likesShowProfile={likesShowProfile}
+        onLikesShowProfileChange={setLikesShowProfile}
         onSendTestGiftRandom={handleSendTestGiftRandom}
         onSendCustomGift={handleSendCustomGift}
         onAddPlayer={handleAddPlayer}

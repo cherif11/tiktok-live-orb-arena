@@ -14,6 +14,7 @@ import {
   TeamConfig,
   TeamStanding,
   TikTokGiftPayload,
+  TikTokLikePayload,
 } from '@/types/game';
 
 export function formatOrbScore(score: number): string {
@@ -521,6 +522,34 @@ export class GameEngine {
 
     const teamColor = this.teamMap.get(orb.team)?.color || '#FE2C55';
     return { orb, gift, totalScoreAdded, teamColor };
+  }
+
+  /**
+   * TikTok tap/like handler: a tap shows the tapper's profile in the
+   * arena as a small orb. Newcomers join with enough mass to survive a
+   * few clashes plus a short shield so the profile is actually seen;
+   * repeat taps only add a tiny boost so tapping can't farm power.
+   */
+  public handleLike(payload: TikTokLikePayload): PlayerOrb {
+    const existing = this.playersMap.get(payload.userId);
+    const orb = this.upsertPlayer({
+      userId: payload.userId,
+      username: payload.username,
+      profilePicture: payload.profilePicture,
+      initialScore: 8,
+      isBot: false,
+    });
+    if (!existing) {
+      // Fresh profile: short shield so it isn't eaten instantly.
+      orb.effects.shield = true;
+      orb.effects.shieldUntil = performance.now() + 12000;
+      this.spawnBurstRing(orb, '#4ADE80', 1.4);
+      this.spawnFloatingPopup(orb, '❤', '#4ADE80', 1);
+    } else {
+      orb.targetMass = Math.min(9000, orb.targetMass + 0.5);
+      orb.score += 0.1;
+    }
+    return orb;
   }
 
   private spawnFloatingPopup(orb: PlayerOrb, text: string, color: string, scale = 1): void {

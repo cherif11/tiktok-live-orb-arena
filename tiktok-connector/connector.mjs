@@ -96,4 +96,42 @@ tiktok.on(WebcastEvent.GIFT, async (data) => {
   }
 });
 
+// Likes (taps): show the tapper's profile in the arena.
+// Throttled to one event per user per 2s so a tapping frenzy can't
+// flood the game server. Fire-and-forget: a failed POST must never
+// block the gift path. String event name on purpose ('like' is what
+// the library emits; the WebcastEvent.LIKE member is unverified).
+const lastLikeAt = new Map();
+tiktok.on('like', (data) => {
+  const userKey = data.user?.uniqueId || data.user?.nickname || String(data.userId || '');
+  if (!userKey) return;
+  const now = Date.now();
+  if (now - (lastLikeAt.get(userKey) || 0) < 2000) return;
+  lastLikeAt.set(userKey, now);
+
+  const avatarUrl =
+    data.user?.avatarThumb?.urlList?.[0] ||
+    data.user?.avatarMedium?.urlList?.[0] ||
+    data.user?.avatarLarge?.urlList?.[0] ||
+    undefined;
+
+  const event = {
+    senderName: data.user?.nickname || data.user?.uniqueId || 'Someone',
+    senderAvatarUrl: avatarUrl,
+    likeCount: data.likeCount || 1,
+  };
+
+  fetch(`${GAME_URL}/api/like-event`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(event),
+  })
+    .then((res) => {
+      if (!res.ok) console.error('Game rejected the like:', res.status);
+    })
+    .catch((err) => {
+      console.error('Cannot reach the game at', GAME_URL, '-', err.message);
+    });
+});
+
 connectWithRetry();

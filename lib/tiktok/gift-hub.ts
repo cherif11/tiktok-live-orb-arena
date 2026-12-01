@@ -40,6 +40,28 @@ export function broadcastLiveGift(event: LiveGiftEvent): number {
   return listeners.size;
 }
 
+/** A real TikTok tap/like from the phone connector. `type: 'like'`
+ *  tells the game page this frame is a like, not a gift. */
+export interface LiveLikeEvent {
+  type: 'like';
+  senderName: string;
+  senderAvatarUrl?: string;
+  likeCount: number;
+  timestamp: number;
+}
+
+export function broadcastLiveLike(event: LiveLikeEvent): number {
+  const frame = `data: ${JSON.stringify(event)}\n\n`;
+  for (const fn of listeners) {
+    try {
+      fn(frame);
+    } catch {
+      // A dead subscriber must not break delivery to the rest.
+    }
+  }
+  return listeners.size;
+}
+
 export function liveGiftClientCount(): number {
   return listeners.size;
 }

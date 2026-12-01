@@ -58,6 +58,8 @@ interface ControlPanelProps {
   gifts: GiftConfig[];
   onUpdateGift: (giftId: string, patch: Partial<GiftConfig>) => void;
   giftCounters: GiftCounters;
+  likesShowProfile: boolean;
+  onLikesShowProfileChange: (v: boolean) => void;
   onSendTestGiftRandom: (giftId: string, repeatCount: number) => void;
   onSendCustomGift: (giftId: string, senderName: string, quantity: number) => void;
   onAddPlayer: (params: {
@@ -105,6 +107,8 @@ export default function ControlPanel({
   gifts,
   onUpdateGift,
   giftCounters,
+  likesShowProfile,
+  onLikesShowProfileChange,
   onSendTestGiftRandom,
   onSendCustomGift,
   onAddPlayer,
@@ -403,6 +407,27 @@ export default function ControlPanel({
 
             {activeTab === 'gifts' && (
               <>
+                {/* Likes show profile — a tap puts the tapper's photo in the arena */}
+                <section className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onLikesShowProfileChange(!likesShowProfile)}
+                    className="w-full flex items-center justify-between rounded-xl bg-stone-900/70 border border-stone-800/80 px-3 py-2.5 text-xs font-semibold text-stone-100 cursor-pointer"
+                  >
+                    <span>❤ التكبيس يُظهر الملف الشخصي</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        likesShowProfile ? 'bg-emerald-500/20 text-emerald-300' : 'bg-stone-800 text-stone-400'
+                      }`}
+                    >
+                      {likesShowProfile ? 'مفعّل' : 'متوقف'}
+                    </span>
+                  </button>
+                  <div className="text-[11px] text-stone-500 px-1">
+                    من يكبّس على البث تظهر صورته ككرة في الساحة
+                  </div>
+                </section>
+
                 {/* Simulated Gift Triggers */}
                 <section className="space-y-2.5">
                   <div className="text-xs font-medium text-stone-400">
